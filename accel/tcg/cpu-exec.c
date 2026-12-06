@@ -1211,9 +1211,13 @@ static void afl_child_sync_attach(void) {
 
   } else {
 
-    int shm_id = atoi(e);
-    afl_child_sync = (u32 *)shmat(shm_id, NULL, 0);
-    if (afl_child_sync == (void *)-1) afl_child_sync = NULL;
+    /* afl-fuzz embeds the sync word in the coverage map (trace_bits) and
+       passes its byte offset, as afl-compiler-rt expects; it is not a SysV
+       shm id. It is only usable once the coverage map is attached. */
+    char *end;
+    unsigned long off = strtoul(e, &end, 10);
+    if (*end || !off || (off & 3) || afl_area_ptr == dummy) return;
+    afl_child_sync = (u32 *)(afl_area_ptr + off);
 
   }
 
